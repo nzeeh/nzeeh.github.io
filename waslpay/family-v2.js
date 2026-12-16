@@ -123,13 +123,46 @@ const Wasl = (() => {
   const next=JSON.parse(JSON.stringify(state));next.members.forEach(m=>cycle(m));actions[name](next,payload);return next;
  }
  const assets=s=>s.wallet+s.goals.reduce((a,g)=>a+g.saved,0)+s.gifts.filter(g=>g.status==='sealed').reduce((a,g)=>a+g.amount,0)+s.members.reduce((a,m)=>a+m.giftBalance,0);
- return {KEY,periods,categories,money,escape,number,uid,day,periodKey,cycle,nextReset,valid,createState,execute,assets};
+ // Check the stored shape without modifying it. Older receipts and optional
+ // community fields are valid, including records created before version 2.3.
+ function compatible(s){
+  const amount=n=>Number.isSafeInteger(n)&&n>=0;
+  const record=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  if(!record(s)||s.schema!==2||!amount(s.wallet))return false;
+  for(const key of ['members','tx','gifts','goals','requests']){
+   if(!Array.isArray(s[key])||!s[key].every(x=>record(x)&&typeof x.id==='string'&&x.id))return false;
+  }
+  const ids=new Set(s.members.map(m=>m.id));
+  if(ids.size!==s.members.length||!s.members.every(m=>Array.isArray(m.allowed)&&
+   ['child','adult'].includes(m.role)&&Object.prototype.hasOwnProperty.call(periods,m.period)&&typeof m.key==='string'&&
+   [m.limit,m.perPayment,m.spent,m.extra,m.giftBalance].every(amount)))return false;
+  if(!s.tx.every(t=>typeof t.kind==='string'&&Number.isSafeInteger(t.amount)&&Number.isFinite(new Date(t.at).getTime())))return false;
+  if(!s.goals.every(g=>amount(g.saved)&&amount(g.target)))return false;
+  if(![...s.gifts,...s.requests].every(x=>ids.has(x.memberId)&&amount(x.amount)))return false;
+  if(s.community!==undefined){
+   if(!record(s.community))return false;
+   const {house,relations,settings,socialLimit}=s.community;
+   if((relations!==undefined&&!record(relations))||(settings!==undefined&&!record(settings))||
+      (socialLimit!==undefined&&!amount(socialLimit)))return false;
+   if(house!==undefined&&(!record(house)||!Array.isArray(house.members)||
+      ![house.limit,house.perPayment,house.spent].every(amount)))return false;
+  }
+  return true;
+ }
+ return {KEY,periods,categories,money,escape,number,uid,day,periodKey,cycle,nextReset,valid,createState,execute,assets,compatible};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Wasl;
 if(typeof document!=='undefined')(() => {
  const D=Wasl,$=id=>document.getElementById(id),e=D.escape,f=D.money;
- let state,storageAvailable=true,view='home',memberView=null,hideBalance=false,toastTimer;
- try{const raw=localStorage.getItem(D.KEY);state=raw?JSON.parse(raw):D.createState();if(state.schema!==2||!Array.isArray(state.members)||!Number.isFinite(state.wallet))state=D.createState();}catch(_){state=D.createState();storageAvailable=false;}
+ let state,storedRaw,view='home',memberView=null,hideBalance=false,toastTimer;
+ function refresh(){
+  try{
+   const raw=localStorage.getItem(D.KEY),next=JSON.parse(raw);
+   if(!D.compatible(next))throw Error();
+   state=next;storedRaw=raw;
+  }catch(_){state=null;storedRaw=null;}
+  render(false);
+ }
  const paths={
  home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
  family:'<circle cx="9" cy="7" r="3"/><path d="M3 21v-4a5 5 0 0 1 9-3M15 4a3 3 0 0 1 0 6"/><circle cx="17" cy="14" r="2"/><path d="M13 21v-1a4 4 0 0 1 8 0v1"/>',
@@ -164,10 +197,39 @@ if(typeof document!=='undefined')(() => {
  const formFooter=text=>'<p id="formError" class="form-error" role="alert"></p><button class="primary" type="submit">'+text+'</button>';
  const hint=(text,kind='')=>'<div class="hint '+kind+'">'+text+'</div>';
  const envelope=(color='pink',opened=false)=>'<div class="envelope '+e(color)+(opened?' opened':'')+'"><span class="seal">و</span></div>';
- function persist(){try{localStorage.setItem(D.KEY,JSON.stringify(state));}catch(_){storageAvailable=false;}}
- function commit(action,data){state=D.execute(state,action,data);persist();render(false);}
+ // Owner, family and community actions all publish only after a successful write.
+ // Checking the previous snapshot also prevents overwriting a known stale tab.
+ function save(next){
+  if(!state||!D.compatible(next))throw Error('تعذر التحقق من البيانات. لم تُحفظ العملية.');
+  const serialized=JSON.stringify(next);
+  let previous;
+  try{previous=localStorage.getItem(D.KEY);}catch(_){refresh();throw Error('تعذرت قراءة البيانات. لم تُحفظ العملية.');}
+  if(previous!==storedRaw){refresh();throw Error('تغيّرت بيانات المعاينة. راجعها قبل المحاولة مجددًا.');}
+  try{localStorage.setItem(D.KEY,serialized);}
+  catch(_){throw Error('تعذر الحفظ على هذا الجهاز. لم تُسجّل العملية. تحقّق من مساحة التخزين وإعدادات المتصفح.');}
+  let verified=false;
+  try{verified=localStorage.getItem(D.KEY)===serialized;}catch(_){}
+  if(!verified){refresh();throw Error('تعذر تأكيد الحفظ. راجع السجل قبل تكرار العملية.');}
+  state=next;storedRaw=serialized;
+  render(false);
+  window.dispatchEvent(new CustomEvent('wasl:saved',{detail:next}));
+  return next;
+ }
+ function commit(action,data){
+  if(!state)throw Error('المعاينة للقراءة فقط لحماية البيانات المحفوظة.');
+  return save(D.execute(state,action,data));
+ }
+ D.commit=commit;
  function toast(text){$('toast').textContent=text;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),3600);}
- function error(err){if($('formError'))$('formError').textContent=err.message||String(err);else toast(err.message||String(err));}
+ function error(err){
+  const message=err.message||String(err);
+  if(!$('formError')&&$('dialog').open){
+   const notice=document.createElement('p');
+   notice.id='formError';notice.className='form-error';notice.setAttribute('role','alert');
+   $('dialogBody').appendChild(notice);
+  }
+  if($('formError'))$('formError').textContent=message;else toast(message);
+ }
  function close(){if($('dialog').open)$('dialog').close();}
  function modal(title,body){$('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;if(!$('dialog').open)$('dialog').showModal();$('dialog').scrollTop=0;}
  function success(title,text,amount){modal('إيصال تجريبي', '<div class="receipt"><div class="success-icon">'+icon('check')+'</div><h3>'+e(title)+'</h3>'+(amount!==undefined?'<div class="receipt-amount">'+amt(amount)+'</div>':'')+'<p>'+e(text)+'</p><p class="reference">DEMO · '+e(D.uid().slice(0,12))+'</p>'+hint('محاكاة محلية فقط. لم يُرسل مال أو إشعار لأي شخص.','warn')+button('close','حسنًا')+'</div>');}
@@ -187,8 +249,18 @@ if(typeof document!=='undefined')(() => {
  function goals(){return heading('صندوق هدف الأسرة','للمدرسة، للعلاج، أو لفرحة قادمة','goal')+hint('المدخر يُفصل عن الرصيد المتاح فلا تصرفه المخصصات. لا فوائد ولا استثمارات؛ مجرد فصل تجريبي للأموال.')+state.goals.map(g=>goalCard(g)).join('')+button('newGoal','+ هدف جديد','secondary');}
  function more(){return heading('المزيد','خدماتك وخصوصيتك في مكان واحد','more')+'<div class="menu">'+[['activity','history','سجل العمليات','الدفع والمخصصات وحجوزات العسب'],['services','phone','الخدمات اليومية','شحن، إنترنت، كهرباء وتعليم'],['goals','goal','صندوق هدف الأسرة','افصل مبلغًا لهدفك عن المتاح للصرف'],['profile','shield','الحساب والخصوصية','ما الذي تفعله المعاينة وما الذي لا تفعله'],['reset','refresh','إعادة التجربة من البداية','حذف البيانات المحلية وإعادة الرصيد الوهمي']].map(([a,i,t,d])=>button(a,icon(i)+'<div><b>'+t+'</b><small>'+d+'</small></div><span>‹</span>','')).join('')+'</div><p class="foot-note">وَصْل Pay · 2.0.0<br>تحديث الخميس 10 سبتمبر 2026</p>';}
  function services(){return heading('الخدمات','جميع الأسماء والأسعار في التجربة تمثيلية','phone')+'<div class="services-grid">'+[['phone','شحن الهاتف'],['wifi','الإنترنت'],['bolt','الكهرباء'],['book','التعليم'],['shop','مشتريات تاجر'],['qr','الدفع']].map(([i,t])=>button('service',icon(i)+t,'service-button','data-name="'+t+'"')).join('')+ '</div>'+hint('لا توجد أي اتفاقية ربط مفعلة مع بنك أو شركة اتصالات أو تاجر. أزرار هذه الصفحة للمحاكاة فقط.','warn');}
- function profile(){return heading('الحساب والخصوصية','معاينة بلا تسجيل ولا حساب بنكي حقيقي','shield')+'<div class="card"><h3>بيانات تجريبية فقط</h3><p class="muted">تُحفظ إعدادات العائلة والمبالغ في هذا المتصفح. لا تُرسل إلى بنك أو خادم، ولا تتزامن مع هاتف آخر. لا تُدخل هوية أو رقمًا سريًا أو بيانات مصرفية.</p></div><div class="card"><h3>لا مشاركة لكلمة السر</h3><p class="muted">في المنتج التشغيلي نحتاج ملفًا وصلاحيات مستقلة لكل مستخدم، وموافقة البالغين المشاركين، ومسار إشراف للقاصرين يوافق عليه البنك المرخّص. عدم وجود حساب بنكي مستقل لا يعني غياب التحقق من الهوية.</p></div>'+hint('تبديل واجهات الأسرة هنا ليس تسجيل دخول أو قفلًا أمنيًا. يمكن تعديل بيانات المتصفح؛ لذلك لا يجوز استخدام هذا النموذج لإدارة أموال فعلية.','danger')+hint('الألوان قابلة للاختيار. تفاصيل مشتريات البالغين وإتاحة تقاريرهم يجب ضبطها بالموافقة. لا يحصل أي فرد في المعاينة على وصول لجهات اتصال أو كاميرا أو موقع.')+'<div class="foot-note">لا توجد رسوم أو تراخيص أو شارات توثيق حقيقية في هذه المعاينة.</div>';}
- function render(scroll=false){state.members.forEach(m=>D.cycle(m));persist();const screens={home,family,member:memberPage,gifts,requests,goals,more,services,profile,activity:()=>heading('سجل العمليات','الوارد والصادر والحجوزات · بيانات تجريبية','history')+'<div class="card">'+transactions(state.tx)+'</div>'+hint('فتح العسب لا يخصم مرة ثانية. حجوزات الأهداف والعسب ليست مشتريات ولا إيرادات.')};if(!screens[view])view='home';$('screen').innerHTML=screens[view]()+(!storageAvailable?hint('التخزين المحلي غير متاح. قد تختفي التغييرات عند إغلاق الصفحة.','warn'):'');if(scroll)$('screen').scrollTop=0;$('nav').innerHTML=[['home','home','الرئيسية'],['family','family','العائلة'],['pay','qr','ادفع'],['gifts','gift','العسب'],['more','more','المزيد']].map(([a,i,t])=>button(a,icon(i)+'<span>'+t+'</span>','nav-button '+(a==='pay'?'pay':'')+' '+((a===view||(view==='member'&&a==='family'))?'active':''),'aria-label="'+t+'"')).join('');$('bellIcon').innerHTML=icon('bell');const n=state.requests.filter(r=>r.status==='pending').length;$('requestCount').hidden=!n;$('requestCount').textContent=n;}
+ function profile(){return heading('الحساب والخصوصية','معاينة بلا تسجيل ولا حساب بنكي حقيقي','shield')+'<div class="card"><h3>بيانات تجريبية فقط</h3><p class="muted">تُحفظ إعدادات العائلة والمبالغ في هذا المتصفح. لا تُرسل إلى بنك أو خادم، ولا تتزامن مع هاتف آخر. لا تُدخل هوية أو رقمًا سريًا أو بيانات مصرفية.</p></div><div class="card"><h3>لا مشاركة لكلمة السر</h3><p class="muted">في المنتج التشغيلي نحتاج ملفًا وصلاحيات مستقلة لكل مستخدم، وموافقة البالغين المشاركين، ومسار إشراف للقاصرين يوافق عليه البنك المرخّص. عدم وجود حساب بنكي مستقل لا يعني غياب التحقق من الهوية.</p></div>'+hint('تبديل واجهات الأسرة هنا ليس تسجيل دخول أو قفلًا أمنيًا. يمكن تعديل بيانات المتصفح؛ لذلك لا يجوز استخدام هذا النموذج لإدارة أموال فعلية.','danger')+hint('الألوان قابلة للاختيار. تفاصيل مشتريات البالغين وإتاحة تقاريرهم يجب ضبطها بالموافقة. لا يحصل أي فرد في المعاينة على وصول لجهات اتصال أو كاميرا أو موقع.')+'<a href="./privacy.html" class="privacy-link">سياسة خصوصية المعاينة</a><div class="foot-note">لا توجد رسوم أو تراخيص أو شارات توثيق حقيقية في هذه المعاينة.</div>';}
+ function render(scroll=false){
+  $('messageTrigger').disabled=!state;
+  document.querySelector('.app-header [data-action="requests"]').disabled=!state;
+  if(!state){
+   close();if($('messagesDialog').open)$('messagesDialog').close();
+   $('paymentLive').hidden=true;$('nav').innerHTML='';$('requestCount').hidden=true;
+   $('screen').innerHTML='<div class="card" role="alert"><h2>المعاينة للقراءة فقط</h2><p>تعذرت قراءة بياناتك أو أن إصدارها غير متوافق. أوقفنا الحفظ لحماية البيانات الأصلية.</p><p>لا تمسح بيانات المتصفح. تحقّق من إتاحة التخزين ومن إصدار التطبيق ثم أعد المحاولة.</p>'+button('retryRead','إعادة محاولة القراءة')+'</div>';
+   return;
+  }
+  state.members.forEach(m=>D.cycle(m));
+  const screens={home,family,member:memberPage,gifts,requests,goals,more,services,profile,activity:()=>heading('سجل العمليات','الوارد والصادر والحجوزات · بيانات تجريبية','history')+'<div class="card">'+transactions(state.tx)+'</div>'+hint('فتح العسب لا يخصم مرة ثانية. حجوزات الأهداف والعسب ليست مشتريات ولا إيرادات.')};if(!screens[view])view='home';$('screen').innerHTML=screens[view]();if(scroll)$('screen').scrollTop=0;$('nav').innerHTML=[['home','home','الرئيسية'],['family','family','العائلة'],['pay','qr','ادفع'],['gifts','gift','العسب'],['more','more','المزيد']].map(([a,i,t])=>button(a,icon(i)+'<span>'+t+'</span>','nav-button '+(a==='pay'?'pay':'')+' '+((a===view||(view==='member'&&a==='family'))?'active':''),'aria-label="'+t+'"')).join('');$('bellIcon').innerHTML=icon('bell');const n=state.requests.filter(r=>r.status==='pending').length;$('requestCount').hidden=!n;$('requestCount').textContent=n;}
  function memberForm(id){const m=id?state.members.find(m=>m.id===id):{name:'',role:'child',color:'blue',limit:1000,period:'daily',perPayment:1000,allowed:['food','school','transport']};modal(id?'تعديل مخصص الفرد':'إضافة فرد للعائلة','<form data-form="member" data-id="'+(id||'')+'">'+hint('ملف تجريبي محلي، دون تسجيل حساب أو إرسال دعوة. استخدم اسمًا مستعارًا.')+field('memberName','الاسم التجريبي','مثال: الابن',m.name)+ '<div class="small-grid">'+select('memberRole','صفة الفرد',{adult:'فرد بالغ',child:'طفل بإشراف ولي الأمر'},m.role)+select('memberColor','لون البطاقة والظرف',{pink:'وردي',blue:'أزرق',gold:'ذهبي'},m.color)+'</div><div class="small-grid">'+field('memberLimit','المخصص بالريال','1000',m.limit)+select('memberPeriod','يتجدد',D.periods,m.period)+'</div>'+field('perPayment','أقصى مبلغ للعملية الواحدة','1000',m.perPayment)+'<fieldset class="field"><legend>الإنفاق المسموح · تصنيفات تمثيلية</legend><div class="check-grid">'+Object.entries(D.categories).map(([k,v])=>'<label class="checkbox-row"><input type="checkbox" name="category" value="'+k+'" '+(m.allowed.includes(k)?'checked':'')+'>'+v+'</label>').join('')+'</div></fieldset>'+hint('الأسبوع يبدأ السبت. لا ترحيل للفائض. لا يمكن تغيير الدورية بعد بدء الصرف في الفترة الحالية؛ تعديلها لا يجوز أن يمحو المصروف.')+formFooter('حفظ المخصص')+'</form>');}
  function payMemberForm(id,source='family'){const m=state.members.find(m=>m.id===id);modal(source==='gift'?'الدفع من العسب الخاص':'الدفع من مصروف '+m.name,'<form data-form="memberPay" data-id="'+id+'" data-source="'+source+'">'+hint('المتاح '+f(source==='gift'?m.giftBalance:remaining(m))+' ر.ي. حد العملية '+f(m.perPayment)+' ر.ي.')+field('payMerchant','التاجر التجريبي','مثال: مقصف المدرسة','مقصف المدرسة')+select('payCategory','نوع التاجر · محاكاة',D.categories,'food')+field('payAmount','المبلغ بالريال','500')+hint('في التشغيل الحقيقي يُتحقق من تصنيف التاجر على الخادم؛ الاختيار هنا لا يمثل نظام حماية ماليًا.','warn')+formFooter('محاكاة الدفع')+'</form>');}
  function askExtra(id){modal('طلب زيادة لمرة واحدة','<form data-form="request" data-id="'+id+'">'+field('extraAmount','مبلغ الزيادة','500')+field('extraReason','لماذا تحتاج زيادة؟','مثال: شراء كراسة مدرسية')+hint('يصل الطلب إلى شاشة صاحب المحفظة في هذه المعاينة فقط. الزيادة تخص الفترة الحالية ولا تتكرر.')+formFooter('إرسال الطلب التجريبي')+'</form>');}
@@ -200,6 +272,8 @@ if(typeof document!=='undefined')(() => {
  function confirmOwner(kind,amount,title){const total=amount+(kind==='withdraw'?100:0);D.valid(amount);if(kind!=='deposit'&&total>state.wallet)throw Error('الرصيد غير كافٍ لتغطية المبلغ والرسم.');modal('تأكيد عملية تجريبية','<div class="receipt"><h3>'+e(title)+'</h3><div class="receipt-amount">'+amt(total)+'</div>'+hint(kind==='deposit'?'هذا الزر يحاكي تأكيد وصول النقد من البنك، دون أي اتصال مصرفي.':'هذا هو إجمالي ما سيخصم من الرصيد الوهمي.')+'<p id="formError" class="form-error" role="alert"></p>'+button('confirmOwner',kind==='deposit'?'محاكاة تأكيد الإيداع':'تأكيد المحاكاة','primary','data-kind="'+kind+'" data-amount="'+total+'" data-title="'+e(title)+'"')+'</div>');}
  document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;
+  if(a==='retryRead'){location.reload();return;}
+  if(!state&&a!=='close')return;
   try{
    if(['home','family','gifts','requests','activity','services','goals','profile','more'].includes(a)){go(a);return;}
    if(a==='close'){close();return;}
@@ -220,7 +294,7 @@ if(typeof document!=='undefined')(() => {
    if(['deposit','send','withdraw','pay','service'].includes(a)){ownerForm(a,b.dataset.name);return;}
    if(a==='confirmOwner'){const n=Number(b.dataset.amount);b.disabled=true;try{commit(b.dataset.kind==='deposit'?'deposit':'pay',{amount:n,title:b.dataset.title,kind:b.dataset.kind});success('تمت المحاكاة','سُجلت العملية في هذا المتصفح فقط.',n);}catch(err){b.disabled=false;throw err;}return;}
    if(a==='reset'){modal('إعادة المعاينة من البداية؟',hint('سيُحذف أفراد الأسرة والظروف والطلبات والعمليات التي أضفتها محليًا في هذا المتصفح فقط.','warn')+button('confirmReset','حذف بيانات التجربة وإعادة البدء','danger-button'));return;}
-   if(a==='confirmReset'){state=D.createState();persist();go('home');toast('أعيد الرصيد التجريبي إلى 125,000 ر.ي.');return;}
+   if(a==='confirmReset'){save(D.createState());go('home');toast('أعيد الرصيد التجريبي إلى 125,000 ر.ي.');return;}
   }catch(err){error(err);}
  });
  document.addEventListener('submit',ev=>{
@@ -240,8 +314,8 @@ if(typeof document!=='undefined')(() => {
  });
  document.addEventListener('input',ev=>{if(!$('giftTotal'))return;const ids=document.querySelectorAll('input[name="recipient"]:checked').length,n=D.number($('giftAmount').value);$('giftTotal').textContent=ids&&Number.isFinite(n)&&n>0?ids+' ظرف × '+f(n)+' ر.ي = إجمالي حجز '+f(ids*n)+' ر.ي':'اختر المستلمين وحدد قيمة كل ظرف.';});
  $('dialog').addEventListener('click',ev=>{if(ev.target===$('dialog')){const r=$('dialog').getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)close();}});
- window.addEventListener('storage',ev=>{if(ev.key!==D.KEY)return;try{const next=JSON.parse(ev.newValue);if(next&&next.schema===2){state=next;render(false);}}catch(_){} });
+ window.addEventListener('storage',ev=>{if(ev.key===D.KEY||ev.key===null)refresh();});
  window.addEventListener('hashchange',()=>{const route=location.hash.slice(1);if(['home','family','gifts','requests','goals','more','services','profile','activity'].includes(route)){view=route;memberView=null;render(true);}});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)render(false);});
- view=['home','family','gifts','goals','requests','more','services','profile','activity'].includes(location.hash.slice(1))?location.hash.slice(1):'home';render();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+ view=['home','family','gifts','goals','requests','more','services','profile','activity'].includes(location.hash.slice(1))?location.hash.slice(1):'home';refresh();
 })();

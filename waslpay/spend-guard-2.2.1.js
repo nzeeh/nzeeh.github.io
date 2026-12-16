@@ -4,11 +4,10 @@ const WaslSpendGuard221=(()=>{
  const RELEASE='2.2.1';
  function status(tx,state){
   if(!tx||tx.kind!=='familyPay'||!tx.receipt)return null;
-  const member=(state&&Array.isArray(state.members)?state.members:[]).find(m=>m.id===tx.memberId);
-  const left=Number(tx.receipt.allowanceLeft);
-  if(!Number.isFinite(left)||left<0)return null;
-  let total=Number(tx.receipt.allowanceTotal);
-  if(!Number.isFinite(total)||total<=0)total=null;
+  const left=tx.receipt.allowanceLeft;
+  if(!Number.isSafeInteger(left)||left<0)return null;
+  let total=tx.receipt.allowanceTotal;
+  if(!Number.isSafeInteger(total)||total<=0)total=null;
   if(left===0)return {level:'exhausted',left,total,percent:0,text:'نفد المخصص بعد هذه العملية'};
   if(total){
    const ratio=left/total,percent=Math.max(0,Math.min(100,Math.round(ratio*100)));
@@ -16,14 +15,13 @@ const WaslSpendGuard221=(()=>{
   }
   return null;
  }
- function stamp(next){
-  if(!next||!Array.isArray(next.tx)||!Array.isArray(next.members))return next;
-  next.tx.forEach(t=>{
-   if(t&&t.kind==='familyPay'&&t.receipt&&(!Number.isFinite(t.receipt.allowanceTotal)||t.receipt.allowanceTotal<=0)){
-    const m=next.members.find(x=>x.id===t.memberId);
-    if(m){const total=Number(m.limit)+Number(m.extra);if(Number.isFinite(total)&&total>0)t.receipt.allowanceTotal=total;}
-   }
-  });
+ function stamp(next,before){
+  // The core prepends one posting per payment. Never infer historic limits.
+  if(!before||!Array.isArray(before.tx)||!next||!Array.isArray(next.tx)||next.tx.length!==before.tx.length+1)return next;
+  const t=next.tx[0];
+  if(!t||t.kind!=='familyPay'||!t.receipt||t.receipt.allowanceTotal!==undefined||before.tx.some(x=>x.id===t.id))return next;
+  const m=next.members.find(x=>x.id===t.memberId);
+  if(m){const total=m.limit+m.extra;if(Number.isSafeInteger(total)&&total>0)t.receipt.allowanceTotal=total;}
   return next;
  }
  return {RELEASE,status,stamp};
@@ -32,9 +30,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=WaslSpendGuard221;
 if(typeof document!=='undefined'&&typeof Wasl!=='undefined')(()=>{
  const G=WaslSpendGuard221,D=Wasl,$=id=>document.getElementById(id);
  let state=null;
- function load(){try{const s=JSON.parse(localStorage.getItem(D.KEY));if(s&&s.schema===2&&Array.isArray(s.tx)&&Array.isArray(s.members))state=s;}catch(_){}return state;}
+ function load(){try{const s=JSON.parse(localStorage.getItem(D.KEY));state=D.compatible(s)?s:null;}catch(_){state=null;}return state;}
  const execute=D.execute;
- D.execute=function(s,action,payload){return G.stamp(execute(s,action,payload));};
+ D.execute=function(s,action,payload){return G.stamp(execute(s,action,payload),s);};
  function currentTx(id){const s=load();return s&&s.tx.find(t=>t.id===id);}
  function makeNote(st){
   const el=document.createElement('span');el.className='spend-guard '+st.level;

@@ -2,16 +2,18 @@
 'use strict';
 (() => {
  const $ = id => document.getElementById(id), root = document.documentElement;
- const screen = $('screen'), version = '2.1.1';
- let installPrompt = null, registration = null, applyingUpdate = false;
+ const screen = $('screen'), version = '2.3.8';
+ const capacitor=window.Capacitor, native=capacitor?.isNativePlatform?.()===true;
+ let installPrompt = null, registration = null, applyingUpdate = false, justInstalled = false;
  const downloadIcon='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>';
- const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+ const installed = () => native || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
  const apple = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
  function setPlatformState(){
   document.querySelectorAll('[data-platform-action="install"]').forEach(b=>{
-   b.hidden=installed();b.innerHTML=downloadIcon+'<span>ثبّت التطبيق</span>';
+   b.hidden=installed()||justInstalled;b.innerHTML=downloadIcon+'<span>ثبّت التطبيق</span>';
   });
   root.classList.toggle('standalone',installed());
+  root.classList.toggle('native-shell',native);
  }
  function group(nodes,cls){
   const parent=nodes[0] && nodes[0].parentNode;if(!parent)return null;
@@ -43,7 +45,11 @@
   }else if(current==='goals'){
    group([...screen.querySelectorAll(':scope > .card')],'cards-grid');
   }
-  screen.querySelectorAll('.foot-note').forEach(n=>{if(n.textContent.includes('2.0.0'))n.innerHTML=n.innerHTML.replace('2.0.0',version)+'<br>نسخة ويب للهواتف والأجهزة اللوحية · بيانات محلية فقط';});
+  screen.querySelectorAll('.foot-note').forEach(n=>{
+   if(n.textContent.includes('2.0.0'))n.innerHTML=n.innerHTML.replace('2.0.0',version)
+    .replace('الخميس 10 سبتمبر 2026','الخميس 17 ديسمبر 2026')
+    +'<br>'+(native?'نسخة الجهاز':'نسخة الويب')+' · بيانات محلية فقط';
+  });
   document.querySelectorAll('#nav .nav-button').forEach(n=>n.classList.contains('active')?n.setAttribute('aria-current','page'):n.removeAttribute('aria-current'));
   if(screen.firstElementChild)screen.firstElementChild.dataset.portable='yes';
   observer.observe(screen,{childList:true});
@@ -59,11 +65,42 @@
  window.addEventListener('resize',viewport,{passive:true});
  if(window.visualViewport){visualViewport.addEventListener('resize',viewport,{passive:true});visualViewport.addEventListener('scroll',viewport,{passive:true});}
  document.addEventListener('focusin',viewport);document.addEventListener('focusout',()=>setTimeout(viewport,50));viewport();
+ function network(){ $('connectionBar').hidden=navigator.onLine; }
+ window.addEventListener('online',network);window.addEventListener('offline',network);network();setPlatformState();
+ if(native){
+  // Capacitor ships its own assets. Web installation and SW updates are browser-only.
+  $('installDialog').hidden=true;
+  $('nativeInstall').hidden=true;
+  $('updateBar').hidden=true;
+  const app=capacitor.Plugins?.App;
+  if(capacitor.getPlatform?.()==='android' && app?.addListener){
+   const back=async()=>{
+    const dialog=document.querySelector('dialog[open]');
+    if(dialog){
+     const list=dialog.querySelector('[data-inbox="back"]');
+     if(list)list.click();else dialog.close();
+     return;
+    }
+    // The web router replaces history entries. Use its regular navigation buttons.
+    const page=screen.dataset.page;
+    if(page&&page!=='home'){
+     const parent=page==='member'?'family':['services','activity','profile','goals'].includes(page)?'more':'home';
+     $('nav').querySelector('[data-action="'+parent+'"]')?.click();
+     return;
+    }
+    try{await app.minimizeApp();}catch(_){await app.exitApp?.();}
+   };
+   Promise.resolve(app.addListener('backButton',back)).catch(()=>{});
+  }
+  return;
+ }
+ let selectedPlatform;
  function installHelp(platform){
+  selectedPlatform=platform;
   const isApple=platform==='apple';
   $('installSteps').innerHTML=isApple?
-   '<li>افتح رابط وَصْل في <strong>Safari</strong>، وليس داخل تطبيق المراسلة.</li><li>اضغط <strong>مشاركة</strong>، ثم <strong>إضافة إلى الشاشة الرئيسية</strong>. قد تجد المشاركة أو الإضافة داخل «المزيد».</li><li>فعّل <strong>فتح كتطبيق ويب</strong> إذا ظهر، ثم اضغط <strong>إضافة</strong>.</li><li>ستجد أيقونة وَصْل على شاشة iPhone أو iPad.</li>':
-   '<li>افتح الرابط في <strong>Chrome</strong> على الهاتف أو الجهاز اللوحي.</li><li>اضغط <strong>تثبيت التطبيق</strong> هنا عند إتاحته، أو افتح قائمة المتصفح <strong>⋮</strong>.</li><li>اختر <strong>إضافة إلى الشاشة الرئيسية</strong> ثم <strong>تثبيت</strong>، بحسب إصدار المتصفح.</li><li>افتح وَصْل من أيقونته. لا يلزم حساب ChatGPT.</li>';
+   '<li>افتح رابط وَصْل في <strong>Safari</strong> على iPhone أو iPad.</li><li>اضغط <strong>مشاركة</strong> ثم <strong>إضافة إلى الشاشة الرئيسية</strong>.</li><li>إذا غاب الخيار، مرّر إلى أسفل قائمة المشاركة واختر <strong>تعديل الإجراءات</strong> لإضافته.</li><li>فعّل <strong>فتح كتطبيق ويب</strong> إذا ظهر، ثم اضغط <strong>إضافة</strong>.</li>':
+   '<li>افتح رابط وَصْل في <strong>Chrome</strong> على هاتف Android أو جهازك اللوحي.</li><li>اضغط <strong>تثبيت التطبيق</strong> أدناه إن ظهر، أو افتح قائمة المتصفح <strong>⋮</strong>.</li><li>اختر <strong>التثبيت وإنشاء اختصار</strong> أو <strong>إضافة إلى الشاشة الرئيسية</strong> بحسب إصدار المتصفح.</li><li>اضغط <strong>تثبيت</strong> ثم افتح وَصْل من أيقونته.</li>';
   document.querySelectorAll('[data-platform-action="tab"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.platform===platform)));
   $('nativeInstall').hidden=isApple || !installPrompt;
  }
@@ -86,11 +123,12 @@
   }
  });
  $('installDialog').addEventListener('click',ev=>{if(ev.target===$('installDialog')){const r=ev.target.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)ev.target.close();}});
- window.addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();installPrompt=ev;setPlatformState();});
- window.addEventListener('appinstalled',()=>{installPrompt=null;$('installDialog').close();setPlatformState();});
+ window.addEventListener('beforeinstallprompt',ev=>{
+  ev.preventDefault();installPrompt=ev;justInstalled=false;setPlatformState();
+  if($('installDialog').open)installHelp(selectedPlatform);
+ });
+ window.addEventListener('appinstalled',()=>{installPrompt=null;justInstalled=true;$('installDialog').close();setPlatformState();});
  const media=matchMedia('(display-mode: standalone)');if(media.addEventListener)media.addEventListener('change',setPlatformState);
- function network(){ $('connectionBar').hidden=navigator.onLine; }
- window.addEventListener('online',network);window.addEventListener('offline',network);network();setPlatformState();
  if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))){
   window.addEventListener('load',async()=>{
    try{

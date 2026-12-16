@@ -31,7 +31,7 @@ if(typeof document!=='undefined'&&typeof Wasl!=='undefined')(()=>{
  const D=Wasl,M=WaslMessages220,$=id=>document.getElementById(id),e=D.escape;
  const READ_KEY=D.KEY+'-message-reads-v1';
  let current={schema:2,tx:[],members:[]},read={},durable=true,filter='all',limit=25,selected=null,previousScope='owner';
- function load(){try{const s=JSON.parse(localStorage.getItem(D.KEY));if(s&&s.schema===2&&Array.isArray(s.tx)&&Array.isArray(s.members))current=s;}catch(_){durable=false;}}
+ function load(){try{const s=JSON.parse(localStorage.getItem(D.KEY));if(D.compatible(s))current=s;}catch(_){durable=false;}}
  function loadRead(){try{const r=JSON.parse(localStorage.getItem(READ_KEY));read=r&&typeof r==='object'&&!Array.isArray(r)?r:{};}catch(_){read={};durable=false;}}
  load();loadRead();const announced=new Set(current.tx.map(t=>t.id));
  const scope=()=>{const b=$('screen').querySelector('[data-action="memberPay"]');return b?b.dataset.id:'owner';};
@@ -39,7 +39,14 @@ if(typeof document!=='undefined'&&typeof Wasl!=='undefined')(()=>{
  const money=n=>D.money(n)+' ر.ي';
  const when=t=>new Intl.DateTimeFormat('ar-YE',{timeZone:'Asia/Aden',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(t.at));
  const visible=(f=filter)=>M.rows(current,scope(),f,read);
- function savedMark(ids){read=M.mark(read,scope(),ids);try{localStorage.setItem(READ_KEY,JSON.stringify(read));}catch(_){durable=false;}badge();}
+ function savedMark(ids){
+  try{
+   const raw=localStorage.getItem(READ_KEY),previous=raw===null?{}:JSON.parse(raw);
+   if(!previous||typeof previous!=='object'||Array.isArray(previous)||!Object.values(previous).every(Array.isArray))throw Error();
+   const next=M.mark(previous,scope(),ids);
+   localStorage.setItem(READ_KEY,JSON.stringify(next));read=next;durable=true;
+  }catch(_){durable=false;}badge();
+ }
  function badge(){const n=visible('unread').length,b=$('messageCount');b.textContent=n>99?'99+':String(n);b.hidden=!n;$('messageTrigger').setAttribute('aria-label','الرسائل'+(n?'، '+n+' غير مقروءة':''));}
  const row=(label,value)=>'<div><dt>'+e(label)+'</dt><dd>'+e(value)+'</dd></div>';
  function detail(t){
@@ -67,7 +74,8 @@ if(typeof document!=='undefined'&&typeof Wasl!=='undefined')(()=>{
   if(!$('messagesDialog').open)$('messagesDialog').showModal();draw();
  }
  function accept(s,live){
-  if(!s||s.schema!==2||!Array.isArray(s.tx)||!Array.isArray(s.members))return;
+  if(!D.compatible(s)||$('messageTrigger').disabled)return;
+  if(!s.tx.length){announced.clear();$('paymentLive').hidden=true;}
   current=s;const fresh=s.tx.filter(t=>!announced.has(t.id));fresh.forEach(t=>announced.add(t.id));
   const last=fresh.find(t=>scope()==='owner'||t.memberId===scope());
   badge();draw();
@@ -81,13 +89,10 @@ if(typeof document!=='undefined'&&typeof Wasl!=='undefined')(()=>{
  // Wrap only the public pure dispatcher, not the existing budget/payment rules.
  const execute=D.execute;
  D.execute=function(state,action,payload){
-  const next=M.decorate(state,execute(state,action,payload),action,payload);
-  // Core commit persists synchronously. Notify after that write/render, not before.
-  Promise.resolve().then(()=>{
-   try{const stored=JSON.parse(localStorage.getItem(D.KEY));durable=!!(stored&&next.tx.every(t=>stored.tx.some(x=>x.id===t.id)));}catch(_){durable=false;}
-   accept(next,true);
-  });return next;
+  return M.decorate(state,execute(state,action,payload),action,payload);
  };
+ // Wait for the receipt dialog to render. Failed writes never emit this event.
+ window.addEventListener('wasl:saved',ev=>Promise.resolve().then(()=>accept(ev.detail,true)));
  document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-inbox]');if(!b)return;
   switch(b.dataset.inbox){
@@ -112,7 +117,6 @@ if(typeof document!=='undefined'&&typeof Wasl!=='undefined')(()=>{
   if(ev.key===READ_KEY){loadRead();draw();}
  });
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();loadRead();accept(current,true);}});
- document.addEventListener('click',ev=>{if(ev.target.closest('[data-action="confirmReset"]')){load();announced.clear();$('paymentLive').hidden=true;draw();}});
  $('messagesDialog').addEventListener('click',ev=>{if(ev.target===$('messagesDialog')){const r=ev.target.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)ev.target.close();}});
  badge();
 })();

@@ -1,4 +1,4 @@
-/* Local prototype UI. Storage events synchronise the existing in-page demo only.
+/* Local prototype UI. The family core owns writes to this browser's wallet.
    This is not authentication, a public investment offer, or remote delivery. */
 'use strict';
 (()=>{
@@ -12,18 +12,12 @@
  const check=(id,label,on)=>'<label class="checkline"><input type="checkbox" id="'+id+'" '+(on?'checked':'')+'>'+label+'</label>';
  const footer=t=>'<p id="communityError" class="form-error" role="alert"></p><button type="submit" class="primary">'+t+'</button>';
  const val=id=>$(id).value.trim(),num=id=>D.number(val(id));
- function read(){const s=JSON.parse(localStorage.getItem(D.KEY));if(!s||s.schema!==2||!Array.isArray(s.tx)||!Array.isArray(s.members))throw Error('تعذر قراءة بيانات المعاينة. لم نُعِد ضبطها.');return s;}
+ function read(){const s=JSON.parse(localStorage.getItem(D.KEY));if(!D.compatible(s))throw Error('تعذر قراءة بيانات المعاينة. لم نُعِد ضبطها.');return s;}
  function scope(){const b=$('screen').querySelector('[data-action="memberPay"]');return b?b.dataset.id:'';}
  function owner(){if(scope())throw Error('هذا الإعداد لصاحب المحفظة في المعاينة.');}
  function modal(title,html){pending=null;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;if(!$('dialog').open)$('dialog').showModal();$('dialog').scrollTop=0;}
  function error(err){const n=$('communityError');if(n)n.textContent=err.message||String(err);else modal('لم تُسجل العملية',info(e(err.message||String(err)),true));}
- function commit(action,payload){
-  const before=read(),next=D.execute(before,action,payload),serialized=JSON.stringify(next);
-  localStorage.setItem(D.KEY,serialized);
-  // The existing core already listens to storage events; keep its state in sync.
-  window.dispatchEvent(new StorageEvent('storage',{key:D.KEY,oldValue:JSON.stringify(before),newValue:serialized}));
-  return next;
- }
+ const commit=D.commit;
  function settings(){
   owner();const s=read(),c=C.model(D,s);
   modal('إعداد أسرتي',info('أضف من ترغب فقط. لا نفترض وجود الوالدين، ولا نطلب سبب عدم إضافتهما. لا تُحذف الأعضاء أو أرصدتهم الموجودة عند تغيير هذه الخيارات.')+'<form class="community-form" data-community-form="settings">'+check('cMother','إظهار بند إضافة والدتي',c.settings.showMother)+check('cFather','إظهار بند إضافة والدي',c.settings.showFather)+check('cMarried','أنا متزوج / متزوجة — إظهار بند الزوجة أو الزوج',c.settings.married)+footer('حفظ اختيارات الأسرة')+'</form>');
@@ -62,7 +56,7 @@
  function thanks(id){const t=read().tx.find(t=>t.id===id&&t.social);if(!t)return;modal('الكلمة الطيبة هدية','<div class="community-thanks"><h3>شكرًا من القلب 🌷</h3><p>محبتكم هي الهدية الأجمل، ومشاركتكم فرحتنا تسعدنا.</p></div>'+info('معاينة لصيغة شكر فقط؛ لم يرسل المستلم هذه الرسالة ولم تُرسل إليه. لا يظهر مبلغ في بطاقة الشكر.')+button('close','إغلاق'));}
  function ads(){owner();modal('إعلانات تحترم الأسرة',info('مساحة إعلانية تمثيلية فقط. لا يوجد معلن متعاقد أو عرض شراء حقيقي أو شبكة إعلانات مفعلة.')+'<div class="community-ad"><small>إعلان تجريبي · ليس عرضًا فعليًا</small><strong>مكان لمتجر محلي يخدم احتياجات البيت</strong><small>عروض واضحة دون تتبع الأرصدة أو مصروف الأطفال.</small></div>'+info('التصميم المقترح: إعلان واضح يمكن إخفاؤه في واجهة صاحب المحفظة؛ دون إعلانات في حسابات الأطفال أو رسائل الدفع أو أثناء التأكيد. التفعيل التجاري يحتاج سياسة خصوصية ومراجعة معلنين وضوابط المتاجر.')+button('hideAd','إخفاء المساحة لهذه الجلسة')+'<div class="community-settings">'+button('company','عن المساهمة في الشركة')+'</div>');}
  function company(){owner();modal('المساهمة في الشركة',info('باب المساهمة الاستثمارية غير مفتوح حاليًا. هذه صفحة توضيحية فقط، وليست عرض أسهم أو اكتتابًا أو طلب تبرع.',true)+'<div class="community-release"><p>أموال المحفظة تخص العملاء. الاستثمار في الشركة، إن أُجيز لاحقًا، يكون بعقد مستقل وحقوق ملكية ومخاطر واضحة، وليس بإيداع عادي في المحفظة.</p><p>يلزم أولًا تأسيس الكيان المناسب، ومراجعة محامٍ محلي والجهات المختصة، وتحديد التقييم والملكية والتصويت واستخدام الأموال وآلية الخروج. لا يوجد عائد مضمون.</p><p>لم نضف زر دفع أو شراء حصص أو نموذجًا لجمع بيانات المستثمرين. الرعاية الإعلانية شراء خدمة، وليست ملكية في الشركة.</p></div>'+button('close','فهمت'));}
- function updates(){modal('ما الجديد في وَصْل؟','<div class="community-release"><span class="community-badge">2.3.0 · الخميس 17 سبتمبر 2026</span><h3>محبة ومساعدة، دون ضغط</h3><p>هدية ورفد منفصلان عن العسب، ميزانية يومية للبيت وتفويض بالغين، تكوين اختياري للأسرة، حد اختياري لهدايا الشهر، ومعاينة بطاقة شكر تخفي المبلغ.</p><h3>القيمة المضافة المستهدفة</h3><p>تقليل الخلط بين مشتريات البيت والمصروف الشخصي، وتمكين من يشتري للأسرة، وتشجيع التهادي على قدر الاستطاعة. هذه أهداف تصميم وليست نتائج سوقية مقاسة.</p><h3>حدود النسخة</h3><p>كلها محاكاة محلية. الإعلانات تمثيلية، والمساهمة الاستثمارية مغلقة. لا حسابات بين الأجهزة أو ربط مصرفي أو APK جديد.</p></div>');}
+ function updates(){modal('ما الجديد في وَصْل؟','<div class="community-release"><span class="community-badge">2.3.0 · الخميس 17 سبتمبر 2026</span><h3>محبة ومساعدة، دون ضغط</h3><p>هدية ورفد منفصلان عن العسب، ميزانية يومية للبيت وتفويض بالغين، تكوين اختياري للأسرة، حد اختياري لهدايا الشهر، ومعاينة بطاقة شكر تخفي المبلغ.</p><h3>القيمة المضافة المستهدفة</h3><p>تقليل الخلط بين مشتريات البيت والمصروف الشخصي، وتمكين من يشتري للأسرة، وتشجيع التهادي على قدر الاستطاعة. هذه أهداف تصميم وليست نتائج سوقية مقاسة.</p><h3>حدود النسخة</h3><p>كلها محاكاة محلية. الإعلانات تمثيلية، والمساهمة الاستثمارية مغلقة. لا حسابات بين الأجهزة أو ربط مصرفي.</p></div>');}
  function enhance(){
   const screen=$('screen');if(!screen||!screen.firstElementChild)return;
   let s;try{s=read();}catch(_){return;}const c=C.model(D,s),who=scope(),isHome=!!screen.querySelector('.greeting'),isFamily=screen.querySelector('.page-title h2')?.textContent==='العائلة',isMore=screen.querySelector('.page-title h2')?.textContent==='المزيد';
