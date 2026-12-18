@@ -2,7 +2,7 @@
 'use strict';
 (() => {
  const $ = id => document.getElementById(id), root = document.documentElement;
- const screen = $('screen'), version = '2.3.8';
+ const screen = $('screen'), version = '2.5.0';
  const capacitor=window.Capacitor, native=capacitor?.isNativePlatform?.()===true;
  let installPrompt = null, registration = null, applyingUpdate = false, justInstalled = false;
  const downloadIcon='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>';
@@ -47,7 +47,7 @@
   }
   screen.querySelectorAll('.foot-note').forEach(n=>{
    if(n.textContent.includes('2.0.0'))n.innerHTML=n.innerHTML.replace('2.0.0',version)
-    .replace('الخميس 10 سبتمبر 2026','الخميس 17 ديسمبر 2026')
+    .replace('الخميس 10 سبتمبر 2026','السبت 19 ديسمبر 2026')
     +'<br>'+(native?'نسخة الجهاز':'نسخة الويب')+' · بيانات محلية فقط';
   });
   document.querySelectorAll('#nav .nav-button').forEach(n=>n.classList.contains('active')?n.setAttribute('aria-current','page'):n.removeAttribute('aria-current'));
@@ -75,6 +75,7 @@
   const app=capacitor.Plugins?.App;
   if(capacitor.getPlatform?.()==='android' && app?.addListener){
    const back=async()=>{
+    if($('privacyCurtain')?.open)return;
     const dialog=document.querySelector('dialog[open]');
     if(dialog){
      const list=dialog.querySelector('[data-inbox="back"]');

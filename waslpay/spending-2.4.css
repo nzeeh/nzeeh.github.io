@@ -1,0 +1,90 @@
+/* Keep the monthly report within the shared, scrollable modal on small screens. */
+.spending-report {
+  font-size: 1rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.spending-report label, .spending-heading, .spending-group li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem .6rem;
+}
+.spending-report label { font-weight: 700; }
+#spendingMonth {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  padding: .4rem .6rem;
+  color: var(--green);
+  background: white;
+  border: 1px solid #b6cec4;
+  border-radius: 12px;
+  font: inherit;
+}
+.spending-overview {
+  margin: 1rem 0 .7rem;
+  padding: 1rem;
+  text-align: center;
+  background: var(--mint);
+  color: var(--green);
+  border-radius: 18px;
+}
+.spending-total { display: block; font-size: 1.65rem; line-height: 1.5; }
+.spending-total small { font-size: 1rem; }
+.spending-report p { margin: .7rem 0; }
+.spending-report .spending-note, .spending-overview span, .spending-group li small {
+  font-size: .9rem;
+  color: #49655d;
+}
+.spending-report .spending-note { margin: 1rem 0 0; }
+.spending-empty { text-align: center; padding: .5rem; }
+.spending-group { border-bottom: 1px solid var(--line); }
+.spending-group summary {
+  position: relative;
+  list-style: none;
+  cursor: pointer;
+  padding: .8rem 0;
+  padding-inline-start: 1.35rem;
+  border-radius: 6px;
+}
+.spending-group summary::-webkit-details-marker { display: none; }
+.spending-group summary::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: .3rem;
+  top: 1.25rem;
+  width: .45rem;
+  height: .45rem;
+  transform: rotate(45deg);
+  border: solid var(--green);
+  border-width: 0 0 2px 2px;
+}
+.spending-group[open] summary::before { transform: rotate(-45deg); }
+.spending-group summary:focus-visible, #spendingMonth:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 3px;
+}
+.spending-heading strong { color: var(--green); }
+.spending-track, .spending-track span {
+  display: block;
+  height: .38rem;
+  border-radius: 6px;
+  background: #e2ebe6;
+}
+.spending-track { margin-top: .5rem; }
+.spending-track span { min-width: 2px; background: #217767; }
+.spending-group ul {
+  margin: 0 0 .65rem;
+  padding: .1rem .7rem;
+  background: #f2f5f0;
+  border-radius: 14px;
+  list-style: none;
+}
+.spending-group li { padding: .65rem 0; }
+.spending-group li + li { border-top: 1px solid #d8e3dc; }
+.spending-group li div { flex: 1 1 8rem; min-width: 0; }
+.spending-group li div small { display: block; margin-top: .15rem; }

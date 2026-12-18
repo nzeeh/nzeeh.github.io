@@ -4,7 +4,7 @@
  */
 'use strict';
 const WaslMessages220=(()=>{
- const labels={pay:'دفع للتاجر',payment:'دفع',familyPay:'دفع من مصروف الأسرة',giftPay:'دفع من العسب',send:'تحويل',withdraw:'سحب نقدي',service:'سداد خدمة',deposit:'إيداع',giftHold:'حجز عسب',giftOpen:'فتح عسب',giftReturn:'إلغاء حجز العسب',goalHold:'تخصيص للادخار',goalReturn:'إعادة من الادخار'};
+ const labels={associationPay:'قسط الجمعية',associationReceive:'استلام الجمعية',pay:'دفع للتاجر',payment:'دفع',familyPay:'دفع من مصروف الأسرة',giftPay:'دفع من العسب',send:'تحويل',withdraw:'سحب نقدي',service:'سداد خدمة',deposit:'إيداع',giftHold:'حجز عسب',giftOpen:'فتح عسب',giftReturn:'إلغاء حجز العسب',goalHold:'تخصيص للادخار',goalReturn:'إعادة من الادخار'};
  function decorate(before,next,action,payload){
   const known=new Set((before.tx||[]).map(t=>t.id));
   (next.tx||[]).filter(t=>!known.has(t.id)).forEach(t=>{
@@ -52,6 +52,7 @@ if(typeof document!=='undefined'&&typeof Wasl!=='undefined')(()=>{
  function detail(t){
   const r=t.receipt,owner=scope()==='owner';
   let data=row('اسم الدافع / صاحب الحركة',title(t))+row('الجهة / تفاصيل الحركة',r?r.target:t.title)+row('النوع',r?r.type:M.labels[t.kind]||'حركة محفظة')+row('المبلغ المسجل',money(Math.abs(t.amount)))+row('الحالة','مسجلة تجريبيًا')+row('التاريخ والوقت',when(t)+' · بتوقيت اليمن')+row('رقم العملية',t.id);
+  if(t.associationMonth)data+=row('شهر الجمعية',t.associationMonth);
   if(r){data+=row('مصدر المبلغ',r.source);if(r.fee)data+=row('المبلغ قبل الرسم',money(r.principal))+row('الرسم التجريبي المشمول',money(r.fee));if(r.category)data+=row('فئة الإنفاق',D.categories[r.category]||r.category);if(owner)data+=row('المتاح في المحفظة بعد هذه الحركة',money(r.walletAfter));if(t.kind==='giftPay')data+=row('المتبقي من العسب بعد الدفع',money(r.sourceAfter));if(r.allowanceLeft!==null)data+=row('المتبقي من المخصص '+(D.periods[r.period]||''),money(r.allowanceLeft));}
   return '<button type="button" class="secondary" data-inbox="back">العودة إلى الرسائل</button><article class="message-detail"><span class="message-status">✓ مسجلة تجريبيًا</span><h3>'+e(r?r.type:M.labels[t.kind]||'حركة محفظة')+'</h3><strong class="message-total" dir="auto">'+e(money(Math.abs(t.amount)))+'</strong><p>'+e(title(t))+'</p><dl>'+data+'</dl></article><p class="hint warn">'+(r?'الأرصدة أعلاه لقطة وقت تسجيل الحركة وليست الرصيد الحالي.':'حركة سابقة محفوظة؛ أرصدة ما بعد الحركة لم تكن مسجلة، لذلك لا نعيد تخمينها.')+' هذه رسالة داخل المعاينة، وليست تأكيدًا مصرفيًا.</p>';
  }

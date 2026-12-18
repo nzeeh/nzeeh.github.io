@@ -140,3 +140,57 @@ test('legacy allowance snapshots never inherit a new limit',()=>{
  old.receipt.allowanceLeft=null;assert.equal(G.status(old),null);
  old.receipt.allowanceLeft=0;assert.equal(G.status(old).level,'exhausted');
 });
+
+test('whole rials accept Western, Arabic and Persian digits with proper grouping',()=>{
+ for(const input of ['1234567','1,234,567','١٬٢٣٤٬٥٦٧','۱ ۲۳۴ ۵۶۷']){
+  assert.equal(D.number(input),1234567,input);
+ }
+ assert.equal(D.number('٠'),0);
+});
+test('ambiguous amounts and blanks cannot silently change or remove the gift limit',()=>{
+ const initial=D.createState();
+ initial.community={socialLimit:5000};
+ const raw=JSON.stringify(initial);
+ for(const input of ['١,٥','1 2 3','0x10','1e3','','   ']){
+  const app=demo(raw);
+  app.el('cSocialLimit').value=input;
+  app.document.dispatchEvent({type:'submit',target:{dataset:{communityForm:'socialLimit'}},preventDefault(){}});
+  assert.deepEqual(app.writes,[],JSON.stringify(input));
+  assert.equal(app.data.get(D.KEY),raw);
+  assert.ok(app.el('communityError').textContent);
+ }
+});
+test('stored ISO timestamps display the same Yemen day as millisecond timestamps',()=>{
+ const before='2026-12-31T20:59:59.999Z',after='2026-12-31T21:00:00.000Z';
+ assert.equal(D.day(before),'2026-12-31');
+ assert.equal(D.day(after),'2027-01-01');
+ assert.equal(D.day(after),D.day(Date.parse(after)));
+ const initial=D.createState();
+ initial.tx.push({id:'iso',title:'إيداع',at:after,amount:350,kind:'deposit'});
+ const raw=JSON.stringify(initial),app=demo(raw);
+ assert.match(app.el('screen').innerHTML,/2027-01-01/);
+ assert.equal(app.data.get(D.KEY),raw);
+});
+for(const [key,action,marker] of [
+ ['action','reset','data-action="confirmReset"'],
+ ['community','houseSettings','data-community-form="houseSettings"']
+]){
+ test(action+' survives an unchanged resume and closes when another tab saves',()=>{
+  const app=demo(JSON.stringify(D.createState()));
+  const button={dataset:{[key]:action},closest(selector){return selector==='[data-'+key+']'?this:null;}};
+  app.document.dispatchEvent({type:'click',target:button});
+  const dialog=app.el('dialog'),body=app.el('dialogBody'),original=body.innerHTML;
+  assert.equal(dialog.open,true);
+  assert.ok(original.includes(marker));
+  app.document.dispatchEvent({type:'visibilitychange'});
+  assert.equal(dialog.open,true);
+  assert.equal(body.innerHTML,original);
+  const newer=JSON.stringify(app.core.execute(app.saved(),'deposit',{amount:405}));
+  app.data.set(D.KEY,newer);
+  app.window.dispatchEvent({type:'storage',key:D.KEY,newValue:newer});
+  assert.equal(dialog.open,false);
+  assert.equal(body.innerHTML,'');
+  assert.equal(app.data.get(D.KEY),newer);
+  assert.deepEqual(app.writes,[]);
+ });
+}

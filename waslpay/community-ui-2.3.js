@@ -16,7 +16,7 @@
  function scope(){const b=$('screen').querySelector('[data-action="memberPay"]');return b?b.dataset.id:'';}
  function owner(){if(scope())throw Error('هذا الإعداد لصاحب المحفظة في المعاينة.');}
  function modal(title,html){pending=null;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;if(!$('dialog').open)$('dialog').showModal();$('dialog').scrollTop=0;}
- function error(err){const n=$('communityError');if(n)n.textContent=err.message||String(err);else modal('لم تُسجل العملية',info(e(err.message||String(err)),true));}
+ function error(err){const n=$('communityError');if(n){n.textContent=err.message||String(err);n.scrollIntoView?.({block:'nearest'});}else modal('لم تُسجل العملية',info(e(err.message||String(err)),true));}
  const commit=D.commit;
  function settings(){
   owner();const s=read(),c=C.model(D,s);
@@ -25,7 +25,7 @@
  function memberForm(id){
   owner();const s=read(),c=C.model(D,s),m=id?s.members.find(x=>x.id===id):{name:'',role:'child',color:'blue',limit:1000,period:'daily',perPayment:1000,allowed:['food','school','transport']};if(!m)throw Error('الفرد غير موجود.');
   const selected=c.relations[id]||'other',options=C.relationOptions(c);if(!options[selected])options[selected]=C.relations[selected]+' — عضو محفوظ';
-  modal(id?'تعديل فرد الأسرة':'إضافة من تحب',info('لا حاجة لحساب بنكي في هذه المحاكاة. استخدم اسمًا مستعارًا؛ حسابات مستقلة وهوية فعلية غير مفعلة.')+'<form class="community-form" data-community-form="member" data-id="'+e(id||'')+'">'+select('cRelation','صلة الفرد بك',options,selected)+field('cName','الاسم التجريبي',m.name)+select('cRole','صفة الفرد',{adult:'فرد بالغ',child:'طفل بإشراف ولي الأمر'},m.role)+select('cColor','لون البطاقة',{pink:'وردي',blue:'أزرق',gold:'ذهبي'},m.color)+field('cLimit','المخصص بالريال',m.limit,true)+select('cPeriod','يتجدد',D.periods,m.period)+field('cPer','حد العملية الواحدة',m.perPayment,true)+'<fieldset><legend>فئات الإنفاق المسموحة</legend>'+Object.entries(D.categories).map(([k,v])=>'<label class="checkline"><input type="checkbox" name="cCategory" value="'+k+'" '+(m.allowed.includes(k)?'checked':'')+'>'+v+'</label>').join('')+'</fieldset>'+info('بندا الوالدين اختياريان. بند الزوجة / الزوج يظهر عند اختياره في إعداد أسرتي. المصروف السابق لا يُمحى بتعديل المخصص.')+footer('حفظ الفرد ومخصصه')+'</form>');
+  modal(id?'تعديل فرد الأسرة':'إضافة من تحب',info('استخدم اسمًا مستعارًا. حدّد ما يمكن للفرد صرفه ومتى يتجدّد المبلغ. لن يُخصم شيء الآن.')+'<form class="community-form" data-community-form="member" data-id="'+e(id||'')+'">'+select('cRelation','صلة الفرد بك',options,selected)+field('cName','اسم مستعار للفرد',m.name)+select('cRole','صفة الفرد',{adult:'فرد بالغ',child:'طفل بإشراف ولي الأمر'},m.role)+select('cColor','لون البطاقة',{pink:'وردي',blue:'أزرق',gold:'ذهبي'},m.color)+field('cLimit','مبلغ المصروف بالريال اليمني',m.limit,true)+select('cPeriod','يتجدد',D.periods,m.period)+field('cPer','أقصى مبلغ للدفعة الواحدة',m.perPayment,true)+'<fieldset><legend>فئات الإنفاق المسموحة</legend>'+Object.entries(D.categories).map(([k,v])=>'<label class="checkline"><input type="checkbox" name="cCategory" value="'+k+'" '+(m.allowed.includes(k)?'checked':'')+'>'+v+'</label>').join('')+'</fieldset>'+info('بندا الوالدين اختياريان. بند الزوجة / الزوج يظهر عند اختياره في إعداد أسرتي. المصروف السابق لا يُمحى بتعديل المخصص.')+footer('حفظ الفرد ومخصصه')+'</form>');
  }
  function house(){
   const s=read(),c=C.model(D,s),h=c.house,who=scope();
@@ -33,7 +33,7 @@
  }
  function houseSettings(){
   owner();const s=read(),h=C.model(D,s).house;
-  modal('إعداد مصروف البيت','<form class="community-form" data-community-form="houseSettings">'+check('cHouseEnabled','تفعيل مصروف البيت اليومي',h.enabled)+field('cHouseLimit','الميزانية اليومية بالريال',h.limit,true)+field('cHousePer','الحد الأعلى للمشتريات في عملية واحدة',h.perPayment,true)+'<fieldset><legend>من ينفق منه بالإضافة إليك؟</legend>'+s.members.filter(m=>m.role==='adult').map(m=>'<label class="checkline"><input type="checkbox" name="cDelegate" value="'+e(m.id)+'" '+(h.members.includes(m.id)?'checked':'')+'>'+e(m.name)+(m.active?'':' — موقوف مؤقتًا')+'</label>').join('')+'</fieldset>'+info('التفويض للبالغين في هذه النسخة. إيقاف الفرد يمنعه من استخدام مخصص البيت أيضًا. تغيير الإعداد أو تعطيله لا يمحو المصروف المسجل اليوم.')+footer('حفظ الميزانية والتفويض')+'</form>');
+  modal('إعداد مصروف البيت','<form class="community-form" data-community-form="houseSettings">'+check('cHouseEnabled','تفعيل مصروف البيت اليومي',h.enabled)+field('cHouseLimit','الميزانية اليومية بالريال',h.limit,true)+field('cHousePer','الحد الأعلى للمشتريات في عملية واحدة',h.perPayment,true)+'<fieldset><legend>من يمكنه الشراء معك؟</legend>'+(!s.members.some(m=>m.role==='adult')?'<small>أنت فقط الآن. يمكنك تفويض فرد بالغ بعد إضافته إلى العائلة.</small>':'')+s.members.filter(m=>m.role==='adult').map(m=>'<label class="checkline"><input type="checkbox" name="cDelegate" value="'+e(m.id)+'" '+(h.members.includes(m.id)?'checked':'')+'>'+e(m.name)+(m.active?'':' — موقوف مؤقتًا')+'</label>').join('')+'</fieldset>'+info('التفويض للبالغين في هذه النسخة. إيقاف الفرد يمنعه من استخدام مخصص البيت أيضًا. تغيير الإعداد أو تعطيله لا يمحو المصروف المسجل اليوم.')+footer('حفظ الميزانية والتفويض')+'</form>');
  }
  function housePay(){
   const s=read(),h=C.model(D,s).house,who=scope(),ids={'':'صاحب المحفظة'};s.members.filter(m=>h.members.includes(m.id)&&m.role==='adult'&&m.active).forEach(m=>ids[m.id]=m.name);
@@ -57,14 +57,35 @@
  function ads(){owner();modal('إعلانات تحترم الأسرة',info('مساحة إعلانية تمثيلية فقط. لا يوجد معلن متعاقد أو عرض شراء حقيقي أو شبكة إعلانات مفعلة.')+'<div class="community-ad"><small>إعلان تجريبي · ليس عرضًا فعليًا</small><strong>مكان لمتجر محلي يخدم احتياجات البيت</strong><small>عروض واضحة دون تتبع الأرصدة أو مصروف الأطفال.</small></div>'+info('التصميم المقترح: إعلان واضح يمكن إخفاؤه في واجهة صاحب المحفظة؛ دون إعلانات في حسابات الأطفال أو رسائل الدفع أو أثناء التأكيد. التفعيل التجاري يحتاج سياسة خصوصية ومراجعة معلنين وضوابط المتاجر.')+button('hideAd','إخفاء المساحة لهذه الجلسة')+'<div class="community-settings">'+button('company','عن المساهمة في الشركة')+'</div>');}
  function company(){owner();modal('المساهمة في الشركة',info('باب المساهمة الاستثمارية غير مفتوح حاليًا. هذه صفحة توضيحية فقط، وليست عرض أسهم أو اكتتابًا أو طلب تبرع.',true)+'<div class="community-release"><p>أموال المحفظة تخص العملاء. الاستثمار في الشركة، إن أُجيز لاحقًا، يكون بعقد مستقل وحقوق ملكية ومخاطر واضحة، وليس بإيداع عادي في المحفظة.</p><p>يلزم أولًا تأسيس الكيان المناسب، ومراجعة محامٍ محلي والجهات المختصة، وتحديد التقييم والملكية والتصويت واستخدام الأموال وآلية الخروج. لا يوجد عائد مضمون.</p><p>لم نضف زر دفع أو شراء حصص أو نموذجًا لجمع بيانات المستثمرين. الرعاية الإعلانية شراء خدمة، وليست ملكية في الشركة.</p></div>'+button('close','فهمت'));}
  function updates(){modal('ما الجديد في وَصْل؟','<div class="community-release"><span class="community-badge">2.3.0 · الخميس 17 سبتمبر 2026</span><h3>محبة ومساعدة، دون ضغط</h3><p>هدية ورفد منفصلان عن العسب، ميزانية يومية للبيت وتفويض بالغين، تكوين اختياري للأسرة، حد اختياري لهدايا الشهر، ومعاينة بطاقة شكر تخفي المبلغ.</p><h3>القيمة المضافة المستهدفة</h3><p>تقليل الخلط بين مشتريات البيت والمصروف الشخصي، وتمكين من يشتري للأسرة، وتشجيع التهادي على قدر الاستطاعة. هذه أهداف تصميم وليست نتائج سوقية مقاسة.</p><h3>حدود النسخة</h3><p>كلها محاكاة محلية. الإعلانات تمثيلية، والمساهمة الاستثمارية مغلقة. لا حسابات بين الأجهزة أو ربط مصرفي.</p></div>');}
+ function todayHTML(state,h,masked){
+  const left=Math.max(0,h.limit-h.spent);
+  const low=left<=h.limit*.2;
+  const status=left===0?'نفد مصروف اليوم':low?'بقي القليل':'المتبقي اليوم';
+  const report=typeof WaslSpending!=='undefined'&&!masked?WaslSpending.summary(state):null;
+  const value=n=>'<bdi dir="ltr">'+D.money(n)+'</bdi> ر.ي';
+  const progress='<span class="daily-track" aria-hidden="true"><i style="width:'+Math.min(100,100*left/Math.max(1,h.limit))+'%"></i></span>';
+  const note=!h.enabled?'حدّد ميزانية يومية للمقاضي':masked?'مبالغ اليوم مخفية':
+    (left?status+' · <span class="remaining-today">'+D.money(left)+' من '+D.money(h.limit)+' ر.ي</span>':status);
+  const daily=button(h.enabled?'house':'houseSettings',
+    icon('home')+'<span><strong>مصروف البيت</strong><small>'+note+'</small>'+
+    (h.enabled&&!masked?progress:'')+'</span><b>'+(h.enabled?'التفاصيل':'تفعيل')+' ‹</b>',
+    'today-row'+(h.enabled&&low&&!masked?' low':''));
+  return daily+'<button type="button" class="today-row" data-spending="open">'+
+   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M9 15V9m5 6V4m5 11v-4"/></svg>'+
+   '<span><strong>مصروف الشهر</strong><small>'+
+   (report&&!report.skipped?'إجمالي الصادر · '+value(report.total):'عرض تفاصيل الصرف')+
+   '</small></span><b>التقرير ‹</b></button>';
+ }
  function enhance(){
   const screen=$('screen');if(!screen||!screen.firstElementChild)return;
   let s;try{s=read();}catch(_){return;}const c=C.model(D,s),who=scope(),isHome=!!screen.querySelector('.greeting'),isFamily=screen.querySelector('.page-title h2')?.textContent==='العائلة',isMore=screen.querySelector('.page-title h2')?.textContent==='المزيد';
+  const today=screen.querySelector('.today');
+  if(today&&!today.firstElementChild)today.innerHTML=todayHTML(s,c.house,today.dataset.masked==='true');
   if(!screen.querySelector('.community-panel')){
    let html='';
-   if(isHome)html='<h3>البيت، والناس الذين تحبهم</h3><p>مقاضي اليوم، هدية محبة، ورفد يشارك الفرحة.</p><div class="community-grid">'+button('house',icon('home')+'<b>مصروف البيت</b>','community-tile')+button('gift',icon('gift')+'<b>الهدية</b>','community-tile pink')+button('rafd',icon('rafd')+'<b>الرفد</b>','community-tile gold')+'</div><div class="community-settings">'+button('settings','إعداد أسرتي')+button('updates','ما الجديد؟')+'</div>'+(!hideAd?'<div class="community-ad"><small>مساحة إعلان تجريبية — ليست عرضًا حقيقيًا</small><strong>خدمات محلية تفيد أسرتك</strong>'+button('ads','سياسة الإعلانات')+'</div>':'');
+   if(isHome)html='<div class="community-grid">'+button('gift',icon('gift')+'<b>هدية</b>','community-tile pink','aria-label="هدية" title="هدية"')+button('rafd',icon('rafd')+'<b>رفد عرس</b>','community-tile gold','aria-label="رفد عرس" title="رفد عرس"')+'</div>';
    if(isFamily)html='<h3>عائلتك كما تختارها</h3><p>الوالدان اختياريان، وبند الزوجة أو الزوج حسب اختيارك. لا حذف تلقائي لأي عضو أو رصيد قديم.</p><div class="community-settings">'+button('settings','إعداد أسرتي')+button('house','مصروف البيت')+'</div>';
-   if(isMore)html='<h3>المحبة والبيت</h3><div class="community-settings">'+button('house','مصروف البيت')+button('gift','الهدية')+button('rafd','الرفد')+button('ads','الإعلانات')+button('company','المساهمة في الشركة')+button('updates','ملخص التطوير')+'</div>';
+   if(isMore)html='<h3>المحبة والبيت</h3><div class="community-settings">'+button('house','مصروف البيت')+button('gift','الهدية')+button('rafd','الرفد')+button('ads','الإعلانات')+button('company','المساهمة في الشركة')+button('updates','ما الجديد؟')+'</div>'+(!hideAd?'<div class="community-ad"><small>مساحة إعلان تجريبية — ليست عرضًا حقيقيًا</small><strong>خدمات محلية تفيد أسرتك</strong>'+button('ads','سياسة الإعلانات')+'</div>':'');
    if(who&&c.house.enabled&&c.house.members.includes(who)&&s.members.some(m=>m.id===who&&m.active&&m.role==='adult'))html='<h3>مفوّض بمشتريات البيت</h3><p>هذا المخصص منفصل عن مصروفك الشخصي.</p>'+button('house','مصروف البيت');
    if(html){const section=document.createElement('section');section.className='community-panel';section.innerHTML=html;if(isHome){const tiles=screen.querySelector('.tiles');tiles?tiles.after(section):screen.append(section);}else if(isFamily)screen.querySelector('.page-title').after(section);else screen.append(section);}
   }
@@ -72,12 +93,34 @@
   screen.querySelectorAll('.foot-note').forEach(n=>{const value=n.innerHTML.replace(/2\.(?:0\.0|1\.[012]|2\.[01])/g,C.RELEASE).replace('تحديث الخميس 10 سبتمبر 2026','تحديث الخميس 17 سبتمبر 2026');if(value!==n.innerHTML)n.innerHTML=value;});
   document.querySelectorAll('#messagesBody .message-detail').forEach(article=>{if(article.querySelector('.household-receipt'))return;const row=[...article.querySelectorAll('dl>div')].find(n=>n.querySelector('dt')?.textContent==='رقم العملية');const id=row?.querySelector('dd')?.textContent;const t=s.tx.find(t=>t.id===id);if(t&&Number.isFinite(t.receipt?.householdLeft)){const n=document.createElement('p');n.className='household-receipt';n.textContent='المتبقي من مصروف البيت يوم العملية: '+D.money(t.receipt.householdLeft)+' ر.ي. لم يُخصم من المخصص الشخصي.';article.append(n);}});
  }
+ // A relative who must be an adult starts with the matching role. The
+ // independent domain check still rejects incompatible stored submissions.
+ document.addEventListener('change',ev=>{
+  if(ev.target.id==='cRelation'&&!ev.target.form?.dataset.id&&['mother','father','wife','husband','sibling'].includes(ev.target.value))$('cRole').value='adult';
+ });
+ // Keep untouched single-payment defaults within a newly entered smaller cap.
+ document.addEventListener('input',ev=>{
+  const id=ev.target.id;
+  if(id==='cPer'||id==='cHousePer')ev.target.dataset.edited='yes';
+  if(id!=='cLimit'&&id!=='cHouseLimit')return;
+  const per=$(id==='cLimit'?'cPer':'cHousePer');
+  if(!per||per.dataset.edited)return;
+  if(!per.dataset.original)per.dataset.original=per.value;
+  const cap=num(id),initial=D.number(per.dataset.original);
+  if(cap>0&&initial>0)per.value=String(Math.min(initial,cap));
+ });
  // Replace only the member editor with an optional relationship-aware editor.
  document.addEventListener('click',ev=>{const b=ev.target.closest('[data-action="addMember"],[data-action="editMember"]');if(!b)return;ev.preventDefault();ev.stopImmediatePropagation();try{memberForm(b.dataset.id);}catch(err){error(err);}},true);
  document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-community]');if(!b)return;
   try{switch(b.dataset.community){
-   case 'settings':settings();break;case 'house':house();break;case 'houseSettings':houseSettings();break;case 'housePay':housePay();break;
+   case 'settings':settings();break;case 'house':house();break;case 'houseSettings':{
+    // Choosing «تفعيل» prepares the form only. A separate submit is still required.
+    const initial=b.closest('.today, .start-guide')&&!C.model(D,read()).house.enabled;
+    houseSettings();
+    if(initial)$('cHouseEnabled').checked=true;
+    break;
+   }case 'housePay':housePay();break;
    case 'gift':social();break;case 'rafd':social('rafd');break;case 'socialLimit':limitForm();break;
    case 'ads':ads();break;case 'company':company();break;case 'updates':updates();break;
    case 'close':$('dialog').close();break;case 'envelope':envelope(b.dataset.id);break;case 'thanks':thanks(b.dataset.id);break;
@@ -89,7 +132,12 @@
   const form=ev.target;if(!form.dataset.communityForm)return;ev.preventDefault();
   try{switch(form.dataset.communityForm){
    case 'settings':owner();commit('communitySettings',{showMother:$('cMother').checked,showFather:$('cFather').checked,married:$('cMarried').checked});$('dialog').close();break;
-   case 'member':owner();commit('communityMember',{id:form.dataset.id||null,name:val('cName'),role:val('cRole'),color:val('cColor'),relationship:val('cRelation'),limit:num('cLimit'),period:val('cPeriod'),perPayment:num('cPer'),allowed:[...form.querySelectorAll('[name=cCategory]:checked')].map(n=>n.value)});$('dialog').close();break;
+   case 'member':{owner();const first=!form.dataset.id&&!read().members.length;commit('communityMember',{id:form.dataset.id||null,name:val('cName'),role:val('cRole'),color:val('cColor'),relationship:val('cRelation'),limit:num('cLimit'),period:val('cPeriod'),perPayment:num('cPer'),allowed:[...form.querySelectorAll('[name=cCategory]:checked')].map(n=>n.value)});
+    $('dialog').close();
+    if(first&&$('screen').querySelector('.gift-hero'))$('screen').querySelector('[data-action="newGift"]')?.click();
+    else if(first&&$('screen').querySelector('.greeting'))$('nav').querySelector('[data-action="family"]')?.click();
+    break;
+   }
    case 'houseSettings':owner();commit('householdSettings',{enabled:$('cHouseEnabled').checked,limit:num('cHouseLimit'),perPayment:num('cHousePer'),members:[...form.querySelectorAll('[name=cDelegate]:checked')].map(n=>n.value)});house();break;
    case 'housePay':review('householdPay',{memberId:val('cPayer'),category:val('cHouseCategory'),merchant:val('cMerchant'),amount:D.valid(num('cHouseAmount')),operationKey:form.dataset.key});break;
    case 'social':owner();review('socialGift',{recipient:val('cRecipient'),occasion:val('cOccasion'),color:val('cEnvelope'),note:val('cNote'),amount:D.valid(num('cSocialAmount'),1000000),operationKey:form.dataset.key});break;

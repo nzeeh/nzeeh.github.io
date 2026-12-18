@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#105e52"><meta name="description" content="وَصْل Pay — معاينة محفظة الأسرة: ميزانيات متجددة، مصروف الأبناء وعسب العيد. جميع العمليات تجريبية.">
+<meta name="theme-color" content="#105e52"><meta name="description" content="وَصْل Pay — معاينة محفظة الأسرة: الجمعية الشهرية ومصروف البيت وعسب العيد. جميع العمليات تجريبية.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="وَصْل Pay">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,28 +16,43 @@
 <link rel="stylesheet" href="family-v2.css?v=2.0.0">
 <link rel="stylesheet" href="responsive-2.1.css?v=2.1.0">
 <link rel="stylesheet" href="safe-area-2.3.7.css?v=2.3.7">
-<link rel="stylesheet" href="messages-2.2.css?v=2.3.8">
+<link rel="stylesheet" href="messages-2.2.css?v=2.5.0">
 <link rel="stylesheet" href="spend-guard-2.2.1.css?v=2.2.1">
 <link rel="stylesheet" href="community-2.3.css?v=2.3.0">
 <link rel="stylesheet" href="household-message-summary-2.3.5.css?v=2.3.5">
+<link rel="stylesheet" href="spending-2.4.css?v=2.5.0">
+<link rel="stylesheet" href="comfort-2.4.css?v=2.5.0">
+<link rel="stylesheet" href="icons-2.5.css?v=2.5.0">
 </head>
 <body>
 <a class="skip-link" href="#screen">انتقل إلى المحتوى</a>
+<dialog id="privacyCurtain" aria-labelledby="curtainTitle" aria-describedby="curtainInfo">
+ <div class="curtain-card">
+  <span class="brand-mark" aria-hidden="true">و</span>
+  <h2 id="curtainTitle">الشاشة مخفية</h2>
+  <p id="curtainInfo">هذا غطاء مؤقت للخصوصية. يستطيع أي شخص إزالته دون كلمة سر.</p>
+  <button class="primary" type="button" data-comfort="reveal" autofocus>إظهار الشاشة</button>
+  <label class="cover-choice"><input type="checkbox" data-comfort="auto">إخفاء الشاشة تلقائيًا عند مغادرة التطبيق</label>
+  <p class="cover-warning" role="status"></p>
+ </div>
+</dialog>
 <main class="layout">
 <aside class="intro">
  <a class="brand" href="#home"><span class="brand-mark">و</span><span>وَصْل <b dir="ltr">Pay</b><small>تفاصيل صغيرة. فرق كبير.</small></span></a>
- <div class="eyebrow">هاتف · تابلت · متصفح · معاينة 2.3.8</div>
+ <div class="eyebrow">هاتف · تابلت · متصفح · معاينة 2.5.0</div>
  <h1>محفظة واحدة.<br>أقرب <em>لعائلتك.</em></h1>
- <p>مصروفهم من رصيدك، ضمن حدود تختارها.<br>وفرحة العيد تصلهم في ظرفٍ يحمل محبتك.</p>
- <div class="intro-item"><span>01</span><div><strong>مخصصات تتجدد</strong><small>كل يوم، كل أسبوع، أو كل شهر.</small></div></div>
+ <p>حدّد مصروف كل فرد، وتابع ما بقي للبيت.<br>وفي العيد، جهّز لكل واحد ظرفه وكلمته.</p>
+ <div class="intro-item"><span>01</span><div><strong>جمعيّتك الشهرية</strong><small>تابع أقساطك وموعد دورك في الاستلام.</small></div></div>
  <div class="intro-item"><span>02</span><div><strong>«العسب» بطريقتنا</strong><small>ظروف وردية وزرقاء وذهبية، وتهنئة خاصة.</small></div></div>
- <div class="intro-item"><span>03</span><div><strong>قرارات أوضح، قلق أقل</strong><small>حدود للصرف، طلب زيادة، وصندوق لهدف الأسرة.</small></div></div>
+ <div class="intro-item"><span>03</span><div><strong>أين صُرف المال؟</strong><small>راجع مصروف الشهر بالتفصيل، وادّخر لهدف مشترك.</small></div></div>
  <div class="desktop-notice">نموذج تفاعلي محلي فقط، بلا بنك أو حسابات حقيقية. الأسماء والمبالغ أمثلة، ولا يتم إرسال أموال أو دعوات.</div>
- <span class="revision">تحديث الخميس 17 ديسمبر 2026 · 2.3.8</span>
+ <span class="revision">تحديث السبت 19 ديسمبر 2026 · 2.5.0</span>
 </aside>
 <div class="phone">
  <div class="demo-ribbon">معاينة فقط • لا أموال حقيقية ولا ربط بنكي</div>
- <header class="app-header"><a href="#home" class="small-brand"><span class="brand-mark">و</span><b>وَصْل <span dir="ltr">Pay</span></b></a><div class="header-actions"><button type="button" class="message-trigger" id="messageTrigger" data-inbox="open" aria-label="الرسائل"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span>الرسائل</span><span id="messageCount" class="notification-dot" hidden></span></button><button type="button" class="install-trigger" data-platform-action="install" aria-label="تثبيت وَصْل على جهازك">ثبّت التطبيق</button><button class="icon-button" data-action="requests" aria-label="طلبات الأسرة"><span id="bellIcon"></span><span id="requestCount" class="notification-dot" hidden></span></button></div></header>
+ <header class="app-header"><a href="#home" class="small-brand"><span class="brand-mark">و</span><b>وَصْل <span dir="ltr">Pay</span></b></a><div class="header-actions">
+   <button type="button" class="cover-trigger" data-comfort="cover" aria-label="إخفاء الشاشة"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 5 8 8 9 3-1 8-4 8-9V6z"/><path d="M9 12h6"/></svg><span>إخفاء الشاشة</span></button>
+   <button type="button" class="message-trigger" id="messageTrigger" data-inbox="open" aria-label="الرسائل"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span>الرسائل</span><span id="messageCount" class="notification-dot" hidden></span></button><button type="button" class="install-trigger" data-platform-action="install" aria-label="تثبيت وَصْل على جهازك">ثبّت التطبيق</button><button class="icon-button" data-action="requests" aria-label="طلبات الأسرة"><span id="bellIcon"></span><span id="requestCount" class="notification-dot" hidden></span></button></div></header>
  <div id="connectionBar" class="connection-bar" role="status" hidden>أنت بلا إنترنت — المعاينة المحلية فقط. لا معاملات مالية حقيقية.</div>
  <div id="updateBar" class="update-bar" role="status" hidden><span>تحديث جديد جاهز للمعاينة</span><button type="button" data-platform-action="update">تحديث الآن</button></div>
  <div id="paymentLive" class="payment-live" hidden><p id="paymentLiveText" role="status" aria-live="polite" aria-atomic="true"></p><button type="button" id="paymentLiveOpen" data-inbox="detail">التفاصيل</button><button type="button" data-inbox="dismiss" aria-label="إخفاء تنبيه الحركة">×</button></div>
@@ -46,7 +61,7 @@
  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>
 </main>
-<dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialog-head"><h2 id="dialogTitle"></h2><button class="icon-button" data-action="close" aria-label="إغلاق">×</button></div><div id="dialogBody"></div></dialog>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="cover-trigger" data-comfort="cover" aria-label="إخفاء الشاشة"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 5 8 8 9 3-1 8-4 8-9V6z"/><path d="M9 12h6"/></svg><span>إخفاء الشاشة</span></button><button class="icon-button" data-action="close" aria-label="إغلاق">×</button></div><div id="dialogBody"></div></dialog>
 <dialog id="installDialog" aria-labelledby="installTitle">
  <div class="dialog-head"><h2 id="installTitle">وَصْل، على جهازك</h2><button type="button" class="icon-button" data-platform-action="close-install" aria-label="إغلاق تعليمات التثبيت">×</button></div>
  <div class="install-hero"><img src="icons/icon-192.png" width="74" height="74" alt="أيقونة وَصْل Pay"><h3>عائلتك أقرب، بضغطة.</h3><p>أضف المعاينة إلى الشاشة الرئيسية.<br>افتح محفظتك التجريبية مباشرةً من أيقونتها على الهاتف أو الجهاز اللوحي.</p></div>
@@ -56,18 +71,22 @@
  <p class="hint warn">هذه نسخة ويب تجريبية، وليست تطبيقًا منشورًا في App Store أو Google Play. تُحفظ بيانات كل نسخة على جهازها.</p>
  <p id="offlineHint" class="install-foot">بعد تحميل الملفات لأول مرة، تتاح المعاينة المحفوظة دون إنترنت إذا دعم المتصفح ذلك. لا تُنفّذ دفعات حقيقية، ولا تنتقل بيانات التجربة بين الأجهزة.</p>
 </dialog>
-<dialog id="messagesDialog" aria-labelledby="messagesTitle"><div class="dialog-head"><div><h2 id="messagesTitle">رسائل المحفظة</h2><p id="messagesScope"></p></div><button type="button" class="icon-button" data-inbox="close" aria-label="إغلاق الرسائل">×</button></div><p class="hint warn">تحديث فوري داخل هذه المعاينة فقط. لا ربط مصرفي، ولا إشعارات بين هواتف مختلفة أو عند إغلاق التطبيق.</p><div id="messagesBody"></div></dialog>
+<dialog id="messagesDialog" aria-labelledby="messagesTitle"><div class="dialog-head"><div><h2 id="messagesTitle">رسائل المحفظة</h2><p id="messagesScope"></p></div><button type="button" class="cover-trigger" data-comfort="cover" aria-label="إخفاء الشاشة"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 5 8 8 9 3-1 8-4 8-9V6z"/><path d="M9 12h6"/></svg><span>إخفاء الشاشة</span></button><button type="button" class="icon-button" data-inbox="close" aria-label="إغلاق الرسائل">×</button></div><p class="hint warn">تحديث فوري داخل هذه المعاينة فقط. لا ربط مصرفي، ولا إشعارات بين هواتف مختلفة أو عند إغلاق التطبيق.</p><div id="messagesBody"></div></dialog>
 <noscript><p>تحتاج المعاينة إلى تفعيل JavaScript. لا يتم تنفيذ أي معاملات حقيقية.</p></noscript>
-<script src="community-start-2.3.js?v=2.3.8"></script>
-<script src="family-v2.js?v=2.3.8"></script>
-<script src="platform-2.1.1.js?v=2.3.8"></script>
-<script src="money-input-2.1.2.js?v=2.3.8"></script>
-<script src="messages-2.2.js?v=2.3.8"></script>
-<script src="spend-guard-2.2.1.js?v=2.3.8"></script>
-<script src="community-domain-2.3.js?v=2.3.8"></script>
-<script src="community-ui-2.3.js?v=2.3.8"></script>
-<script src="household-access-2.3.1.js?v=2.3.8"></script>
-<script src="accessibility-2.3.2.js?v=2.3.8"></script>
-<script src="household-message-summary-2.3.8.js?v=2.3.8"></script>
+<script src="comfort-2.4.js?v=2.5.0"></script>
+<script src="community-start-2.3.js?v=2.5.0"></script>
+<script src="association-2.5.js?v=2.5.0"></script>
+<script src="family-v2.js?v=2.5.0"></script>
+<script src="platform-2.1.1.js?v=2.5.0"></script>
+<script src="money-input-2.1.2.js?v=2.5.0"></script>
+<script src="messages-2.2.js?v=2.5.0"></script>
+<script src="spend-guard-2.2.1.js?v=2.5.0"></script>
+<script src="community-domain-2.3.js?v=2.5.0"></script>
+<script src="spending-2.4.js?v=2.5.0"></script>
+<script src="association-ui-2.5.js?v=2.5.0"></script>
+<script src="community-ui-2.3.js?v=2.5.0"></script>
+<script src="household-access-2.3.1.js?v=2.5.0"></script>
+<script src="accessibility-2.3.2.js?v=2.5.0"></script>
+<script src="household-message-summary-2.5.0.js?v=2.5.0"></script>
 </body>
 </html>
